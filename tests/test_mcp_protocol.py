@@ -203,6 +203,61 @@ class TestMcpProtocol(common.HttpCase):
         updates = tools["update_records"]["inputSchema"]["properties"]["updates"]
         self.assertEqual(updates["items"]["required"], ["id", "values"])
 
+    def test_tools_list_schemas_have_valid_array_items_and_anyof(self):
+        """Every tools/list inputSchema satisfies OpenAPI 3.0 / Gemini array & anyOf rules."""
+        response = self._post_rpc({"jsonrpc": "2.0", "id": 4, "method": "tools/list"})
+        self.assertEqual(response.status_code, 200)
+        tools = response.json()["result"]["tools"]
+        self.assertTrue(tools)
+
+        def _walk(node, path):
+            if isinstance(node, dict):
+                schema_type = node.get("type")
+                if schema_type == "array" or (
+                    isinstance(schema_type, list) and "array" in schema_type
+                ):
+                    items = node.get("items")
+                    self.assertIsInstance(
+                        items,
+                        dict,
+                        msg=f"{path}: array schema must define a dict 'items'",
+                    )
+                    self.assertTrue(
+                        items,
+                        msg=f"{path}: array schema 'items' must be non-empty",
+                    )
+                if "anyOf" in node:
+                    self.assertEqual(
+                        set(node.keys()),
+                        {"anyOf"},
+                        msg=f"{path}: 'anyOf' must not have sibling keys",
+                    )
+                    variants = node["anyOf"]
+                    self.assertIsInstance(
+                        variants,
+                        list,
+                        msg=f"{path}: 'anyOf' must be a list",
+                    )
+                    self.assertTrue(
+                        variants,
+                        msg=f"{path}: 'anyOf' must be non-empty",
+                    )
+                    for idx, variant in enumerate(variants):
+                        self.assertNotEqual(
+                            variant,
+                            {"type": "null"},
+                            msg=f"{path}.anyOf[{idx}]: standalone null type is not allowed",
+                        )
+                for key, value in node.items():
+                    _walk(value, f"{path}.{key}")
+            elif isinstance(node, list):
+                for idx, item in enumerate(node):
+                    _walk(item, f"{path}[{idx}]")
+
+        for tool in tools:
+            with self.subTest(tool=tool["name"]):
+                _walk(tool["inputSchema"], tool["name"])
+
     def test_ping_returns_empty_result(self):
         """ping acknowledges liveness with an empty result object."""
         response = self._post_rpc({"jsonrpc": "2.0", "id": 5, "method": "ping"})

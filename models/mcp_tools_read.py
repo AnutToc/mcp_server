@@ -99,6 +99,26 @@ MAX_LINK_TTL_HOURS = 42 * 24
 # ``read_attachment`` output formats.
 _ATTACHMENT_FORMATS = ("auto", "link", "blob")
 
+# JSON-Schema ``items`` for Odoo domain arrays (prefix operators like ``'|'``/
+# ``'!'`` or leaf triples ``[field, op, value]``). Explicit ``items`` satisfies
+# strict OpenAPI 3.0 / Gemini tool-schema validators.
+_DOMAIN_ITEMS_SCHEMA = {
+    "anyOf": [
+        {"type": "string"},
+        {
+            "type": "array",
+            "items": {
+                "anyOf": [
+                    {"type": "string"},
+                    {"type": "number"},
+                    {"type": "boolean"},
+                    {"type": "array", "items": {"type": "string"}},
+                ]
+            },
+        },
+    ]
+}
+
 
 def _append_binary_note(text, structured):
     """Add the ``read_attachment`` hint next to swapped ``odoo://`` binary URIs.
@@ -748,6 +768,7 @@ class McpToolsRead(models.AbstractModel):
                 },
                 "domain": {
                     "type": ["array", "string", "null"],
+                    "items": _DOMAIN_ITEMS_SCHEMA,
                     "description": (
                         "Odoo domain filter as a list (e.g. "
                         '[["is_company", "=", true]]) or JSON string. '
@@ -947,6 +968,7 @@ class McpToolsRead(models.AbstractModel):
                             },
                             "domain": {
                                 "type": ["array", "string", "null"],
+                                "items": _DOMAIN_ITEMS_SCHEMA,
                                 "description": (
                                     "Odoo domain filter as a list or JSON string. "
                                     "Omit for all records."
@@ -1122,6 +1144,7 @@ class McpToolsRead(models.AbstractModel):
                 },
                 "domain": {
                     "type": ["array", "string", "null"],
+                    "items": _DOMAIN_ITEMS_SCHEMA,
                     "description": "Odoo domain filter as a list or JSON string.",
                 },
                 "order": {
