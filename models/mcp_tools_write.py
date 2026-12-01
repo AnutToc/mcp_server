@@ -824,6 +824,15 @@ class McpToolsWrite(models.AbstractModel):
                 },
                 "args": {
                     "type": "array",
+                    "items": {
+                        "anyOf": [
+                            {"type": "string"},
+                            {"type": "number"},
+                            {"type": "boolean"},
+                            {"type": "object"},
+                            {"type": "array", "items": {"type": "string"}},
+                        ]
+                    },
                     "description": "Positional arguments for the method.",
                 },
                 "kwargs": {
